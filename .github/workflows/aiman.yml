@@ -1,0 +1,52 @@
+name: AI MAN
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 6 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install OpenSSL with vcpkg
+        run: vcpkg install openssl:x64-windows
+
+      - name: Configure CMake build
+        run: cmake -B build -S . -DCMAKE_TOOLCHAIN_FILE=%VCPKG_INSTALLATION_ROOT%/scripts/buildsystems/vcpkg.cmake -DCMAKE_BUILD_TYPE=Debug
+        shell: cmd
+
+      - name: Build project
+        run: cmake --build build --config Debug
+
+      - name: Smoke test
+        shell: cmd
+        run: |
+          set exe=build\Debug\AIMAN.exe
+          if not exist "%exe%" (
+            echo Missing exe: %exe%
+            exit /b 1
+          )
+          "%exe%" > output.txt 2>&1
+          type output.txt
+          findstr /C:"Hardened system online" output.txt || exit /b 1
+          findstr /C:"Trade validated. Exposure: 15%" output.txt || exit /b 1
+          findstr /C:"Exposure 30% exceeds 25% limit for EQUITY" output.txt || exit /b 1
+          findstr /C:"GUARD 3 TRIGGERED" output.txt || exit /b 1
+          findstr /C:"Exposure 20% exceeds 15% limit for CRYPTO" output.txt || exit /b 1
+          findstr /C:"Chain Status:" output.txt || exit /b 1
+          findstr /C:"System shutdown complete. Ledger entries: 12" output.txt || exit /b 1
+          echo Smoke test passed
