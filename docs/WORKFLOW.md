@@ -1,6 +1,6 @@
 # AI MAN — Workflow
 
-Repo: **Snjackson025/AI-MAN** (branch `main`, plus `dev`).
+Repo: **Snjackson025/AI-MAN-repo** (branch `main`, plus `dev`).
 
 ## The program
 
