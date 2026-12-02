@@ -5,6 +5,9 @@
 // Single-File Build | Zero External Dependencies (except OpenSSL)
 // ================================================================
 
+#define VOICE_AGENT_IMPLEMENTATION
+#include "VoiceAgent/VoiceAgent.h"
+
 #include <cstdint>
 #include <iostream>
 #include <fstream>
@@ -787,6 +790,7 @@ public:
 // ================================================================
 
 int main(int argc, char* argv[]) {
+    { int va = voice_agent::Main(argc, argv); if (va >= 0) return va; }
     try {
         OmniManSystem omni;
 
