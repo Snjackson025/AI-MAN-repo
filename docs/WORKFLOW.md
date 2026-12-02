@@ -43,6 +43,40 @@ provide it on Windows (see below); locally, link with `-lcrypto`.
    12 ledger entries.
 5. Runs on every push/PR to `main` and daily at **06:00 UTC**.
 
+## Vault — the AI MAN character
+
+Run the program with the `chat` argument (`./aiman chat`, or
+`chat` in the CMake run) to talk to Vault, the conversational
+character inside `AIMAN.cpp` (class `VaultCharacter`). It holds a
+typed conversation, remembers the user across runs in
+`aiman_character_memory.txt` (name and facts — `my name is ...`,
+`remember ...`, `what do you remember`, `forget ...`, `forget
+all`), answers from bundled knowledge about OMNI MAN, the eight
+guards, the risk limits, the ledger, and Saul's other projects,
+holds opinions with reasons (it disagrees that leverage is free
+money, that crypto is safe, and that risk does not matter),
+answers the real local time, and never guesses — anything it does
+not know gets exactly "I do not know that yet. I will not guess."
+
+Real actions from chat, on the live system:
+
+- `validate <portfolio> <amount> [class]` — runs a real trade
+  validation through the RiskEngine (and records it in the
+  ledger, exactly as the default run does).
+- `risk report` — runs the real statistical risk report on the
+  30-day sample series (mean, variance, Sharpe, VaR, beta, max
+  drawdown).
+- `verify` — verifies the whole hash chain for tampering.
+- `ledger` — displays the live ledger; `ledger size` counts it.
+- `hash <text>` — hashes with real SHA-256.
+
+Honest limits, stated in chat: no microphone, camera, or speaker,
+and no network, so no live market data, news, or weather — FoxMail
+and Call_VarsAI14 are the projects with live data. Vault gives
+risk opinions, never financial advice: a validation is a risk
+check, not a recommendation. Say `bye` to close the vault; the
+shutdown record is written to the ledger.
+
 ## Local check
 
 ```bash
@@ -51,6 +85,14 @@ bash scripts/aiman-check.sh
 
 Compiles with `g++ -std=c++17 -Wall -Wextra -lcrypto` and runs
 the same checks the workflow runs. Must print `ALL CHECKS PASSED`.
+It then runs two scripted `chat` sessions with Vault — the first
+remembers a name and a fact, the second recalls them (proving
+memory across runs), checks the real local time, runs a real
+passing and a real rejected trade validation, a real risk report,
+a real chain verification, counts the ledger (7 entries before
+shutdown, 8 after, genesis block included), hashes "hello" with
+real SHA-256, asks an opinion question and an unknowable question,
+then forgets the fact. 14 character checks in all.
 
 ## History
 
