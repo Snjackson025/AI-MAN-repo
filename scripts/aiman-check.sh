@@ -50,3 +50,29 @@ grep -q "Forgot 1 fact" /tmp/aiman-character-run2.log
 grep -q "I have not remembered any facts yet" /tmp/aiman-character-run2.log
 grep -q "System shutdown complete. Ledger entries: 8" /tmp/aiman-character-run2.log
 echo "VAULT CHARACTER CHECKS PASSED (14 character checks)"
+
+echo "== Multi-agent team: run 3 routes, delegates, and teams up =="
+# Ledger count for run 3: genesis (1) + init (1) + ask trader
+# validate pass (2) + free-chat validate pass (2) + delegate
+# validate reject (2) + team validate pass (2) = 10 before
+# shutdown (11 after).
+printf 'agents\nask trader validate 100000 15000 EQUITY\nask keeper hash hello\nask scout what is ai man\nask scribe remember the team has five agents\nask scout what is the best pizza topping\nvalidate 100000 10000 CRYPTO\ndelegate validate 100000 30000 EQUITY\nteam validate 100000 15000 EQUITY\nask vault what is my name\nhandoffs\nbye\n' \
+  | /tmp/aiman-test chat > /tmp/aiman-team-run.log 2>&1
+grep -q "Trader — Markets" /tmp/aiman-team-run.log
+grep -q "Keeper — Crypto" /tmp/aiman-team-run.log
+grep -q "Scout — Research" /tmp/aiman-team-run.log
+grep -q "Scribe — Memory" /tmp/aiman-team-run.log
+grep -q "Vault — Lead" /tmp/aiman-team-run.log
+grep -q "\[Trader\] That trade passed the guards" /tmp/aiman-team-run.log
+grep -q "SHA-256 of \"hello\": 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824" /tmp/aiman-team-run.log
+grep -q "\[Scout\] AI MAN is OMNI MAN v5.2" /tmp/aiman-team-run.log
+grep -q "Remembered: the team has five agents" /tmp/aiman-team-run.log
+grep -q "\[Scout\] I do not know that yet. I will not guess." /tmp/aiman-team-run.log
+grep -q "Trade validated. Exposure: 10%" /tmp/aiman-team-run.log
+grep -q "\[Vault -> Trader\] Delegating: validate 100000 30000 EQUITY" /tmp/aiman-team-run.log
+grep -q "Exposure 30% exceeds 25% limit for EQUITY" /tmp/aiman-team-run.log
+grep -q "The team has weighed in" /tmp/aiman-team-run.log
+grep -q "Your name is Saul" /tmp/aiman-team-run.log
+grep -q "Vault -> Trader: validate 100000 30000 EQUITY" /tmp/aiman-team-run.log
+grep -q "System shutdown complete. Ledger entries: 11" /tmp/aiman-team-run.log
+echo "MULTI-AGENT TEAM CHECKS PASSED (17 team checks)"
