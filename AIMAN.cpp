@@ -471,6 +471,75 @@ public:
 };
 
 // ================================================================
+// SHARED ACTIONS (used by Vault and by the agent team)
+// ================================================================
+// The same real actions, callable from Vault's chat answers and
+// from the specialist agents, so every agent's result is the
+// system's real result — never a copy and never a guess.
+
+// The same 30-day sample series the default run analyses, so a
+// chat risk report is the system's real report, not a copy.
+void runRiskReport(OmniManSystem& omni) {
+    std::vector<double> returns = {
+        0.01, 0.015, -0.005, 0.02, -0.01, 0.008, 0.012, -0.003, 0.015, 0.005,
+        -0.008, 0.01, 0.018, -0.012, 0.009, 0.011, -0.004, 0.016, 0.007, -0.006,
+        0.013, 0.004, -0.009, 0.017, 0.002, -0.011, 0.014, 0.006, -0.007, 0.01
+    };
+    std::vector<double> market = {
+        0.008, 0.012, -0.004, 0.018, -0.009, 0.006, 0.01, -0.002, 0.013, 0.004,
+        -0.006, 0.008, 0.015, -0.01, 0.007, 0.009, -0.003, 0.014, 0.005, -0.005,
+        0.011, 0.003, -0.007, 0.013, 0.001, -0.009, 0.012, 0.004, -0.006, 0.008
+    };
+    omni.generateRiskReport(returns, market);
+}
+
+// Parse "validate <portfolio> <amount> [class]". Returns false when
+// the numbers are missing or not positive.
+bool parseValidate(const std::string& text, double& portfolio, double& amount,
+                   std::string& assetClass) {
+    std::istringstream iss(text);
+    std::string cmd;
+    portfolio = 0;
+    amount = 0;
+    assetClass = "EQUITY";
+    iss >> cmd >> portfolio >> amount >> assetClass;
+    if (portfolio <= 0 || amount <= 0) return false;
+    for (char& c : assetClass) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return true;
+}
+
+std::string validateUsage() {
+    return "To validate a trade, say \"validate <portfolio> <amount> [class]\" — for example \"validate 100000 15000 EQUITY\".";
+}
+
+// Runs a real trade validation and returns Vault's summary sentence.
+std::string doValidate(OmniManSystem& omni, double portfolio, double amount,
+                       const std::string& assetClass) {
+    bool ok = omni.executeTrade(portfolio, amount, assetClass);
+    return ok ? "That trade passed the guards — validated, not recommended. A validation is a risk check, not financial advice."
+              : "That trade was rejected by the guards — see the [RISK] lines above.";
+}
+
+std::string doHash(const std::string& plain) {
+    return "SHA-256 of \"" + plain + "\": " + CryptoVault::sha256(plain);
+}
+
+std::string doVerify(OmniManSystem& omni) {
+    bool valid = omni.verifyIntegrity();
+    return valid ? "Chain Status: VALID — every block's hash and link checks out."
+                 : "Chain Status: COMPROMISED — the ledger does not verify. See the [AUDIT] lines above.";
+}
+
+std::string doLedger(OmniManSystem& omni) {
+    omni.displayLedger();
+    return "That is the live ledger — " + std::to_string(omni.ledgerSize()) + " entries.";
+}
+
+std::string doLedgerSize(OmniManSystem& omni) {
+    return "The ledger holds " + std::to_string(omni.ledgerSize()) + " entries right now.";
+}
+
+// ================================================================
 // VAULT — the AI MAN character
 // ================================================================
 // A real conversational character inside OMNI MAN: run the program
@@ -506,11 +575,6 @@ private:
 
     static bool contains(const std::string& text, const std::string& needle) {
         return text.find(needle) != std::string::npos;
-    }
-
-    static std::string upper(std::string value) {
-        for (char& c : value) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        return value;
     }
 
     void loadMemory() {
@@ -607,7 +671,11 @@ private:
              "\"ledger\" shows it, \"ledger size\" counts it, and \"hash "
              "<text>\" hashes with real SHA-256. I also tell you the time, "
              "remember facts (\"remember ...\"), recall them (\"what do you "
-             "remember\"), and forget them (\"forget ...\"). Anything I do not "
+             "remember\"), and forget them (\"forget ...\"). I lead a team, "
+             "too: \"agents\" lists Trader, Keeper, Scout, and Scribe; "
+             "\"ask <agent> ...\" talks to one of them; \"delegate <task>\" "
+             "hands work to the right agent; \"team <task>\" puts the crew "
+             "on it; \"handoffs\" shows the log. Anything I do not "
              "know, I say so — I never guess. And I am not a financial adviser: "
              "a validation is a risk check, not a recommendation."},
         };
@@ -672,22 +740,6 @@ private:
         return out;
     }
 
-    // The same 30-day sample series the default run analyses, so a
-    // chat risk report is the system's real report, not a copy.
-    static void chatRiskReport(OmniManSystem& omni) {
-        std::vector<double> returns = {
-            0.01, 0.015, -0.005, 0.02, -0.01, 0.008, 0.012, -0.003, 0.015, 0.005,
-            -0.008, 0.01, 0.018, -0.012, 0.009, 0.011, -0.004, 0.016, 0.007, -0.006,
-            0.013, 0.004, -0.009, 0.017, 0.002, -0.011, 0.014, 0.006, -0.007, 0.01
-        };
-        std::vector<double> market = {
-            0.008, 0.012, -0.004, 0.018, -0.009, 0.006, 0.01, -0.002, 0.013, 0.004,
-            -0.006, 0.008, 0.015, -0.01, 0.007, 0.009, -0.003, 0.014, 0.005, -0.005,
-            0.011, 0.003, -0.007, 0.013, 0.001, -0.009, 0.012, 0.004, -0.006, 0.008
-        };
-        omni.generateRiskReport(returns, market);
-    }
-
 public:
     VaultCharacter() { loadMemory(); }
 
@@ -741,38 +793,28 @@ public:
 
         // --- real actions on the live system ---
         if (text.rfind("validate ", 0) == 0) {
-            std::istringstream iss(text);
-            std::string cmd;
             double portfolio = 0, amount = 0;
-            std::string assetClass = "EQUITY";
-            iss >> cmd >> portfolio >> amount >> assetClass;
-            if (portfolio <= 0 || amount <= 0) {
-                return "To validate a trade, say \"validate <portfolio> <amount> [class]\" — for example \"validate 100000 15000 EQUITY\".";
-            }
-            bool ok = omni.executeTrade(portfolio, amount, upper(assetClass));
-            return ok ? "That trade passed the guards — validated, not recommended. A validation is a risk check, not financial advice."
-                      : "That trade was rejected by the guards — see the [RISK] lines above.";
+            std::string assetClass;
+            if (!parseValidate(text, portfolio, amount, assetClass)) return validateUsage();
+            return doValidate(omni, portfolio, amount, assetClass);
         }
         if (contains(text, "risk report")) {
-            chatRiskReport(omni);
+            runRiskReport(omni);
             return "That is the real statistical report on the 30-day sample series — mean, variance, Sharpe, VaR, beta, and max drawdown.";
         }
         if (text == "verify" || contains(text, "verify the chain") || contains(text, "check the ledger") || contains(text, "verify integrity")) {
-            bool valid = omni.verifyIntegrity();
-            return valid ? "Chain Status: VALID — every block's hash and link checks out."
-                         : "Chain Status: COMPROMISED — the ledger does not verify. See the [AUDIT] lines above.";
+            return doVerify(omni);
         }
         if (text == "ledger" || contains(text, "show the ledger") || contains(text, "display the ledger")) {
-            omni.displayLedger();
-            return "That is the live ledger — " + std::to_string(omni.ledgerSize()) + " entries.";
+            return doLedger(omni);
         }
         if (contains(text, "ledger size") || contains(text, "how many entries") || contains(text, "ledger entries")) {
-            return "The ledger holds " + std::to_string(omni.ledgerSize()) + " entries right now.";
+            return doLedgerSize(omni);
         }
         if (text.rfind("hash ", 0) == 0) {
             std::string plain = trim(input.substr(std::string("hash ").size()));
             if (plain.empty()) return "Say \"hash <text>\" and I will hash it with SHA-256.";
-            return "SHA-256 of \"" + plain + "\": " + CryptoVault::sha256(plain);
+            return doHash(plain);
         }
 
         // --- opinions (checked before general knowledge) ---
@@ -782,6 +824,393 @@ public:
         if (const Entry* known = bestMatch(text, knowledge())) return known->answer;
 
         return "I do not know that yet. I will not guess.";
+    }
+};
+
+// ================================================================
+// THE AGENT TEAM — AI MAN v2.0, multi-agent
+// ================================================================
+// Vault leads a team of specialist agents. Each agent has a name,
+// a role, its own knowledge and opinions, and real actions on the
+// live system — never faked results, never a guess. The
+// TeamCoordinator routes each line of chat: team commands first
+// (agents / ask / delegate / team / handoffs), then the
+// specialists by keyword, then Vault, who handles everything
+// else exactly as before. Any agent that cannot answer says
+// exactly "I do not know that yet. I will not guess."
+
+std::string teamLower(std::string value) {
+    for (char& c : value) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return value;
+}
+
+std::string teamTrim(const std::string& value) {
+    size_t first = value.find_first_not_of(" \t");
+    if (first == std::string::npos) return "";
+    size_t last = value.find_last_not_of(" \t");
+    return value.substr(first, last - first + 1);
+}
+
+bool teamContains(const std::string& text, const std::string& needle) {
+    return text.find(needle) != std::string::npos;
+}
+
+// Opinion topics belong to Vault alone: a specialist must never
+// answer one with a knowledge entry and lose Vault's disagreement.
+bool isOpinionTopic(const std::string& text) {
+    static const char* keys[] = {
+        "leverage is free", "free money",
+        "crypto is safe", "crypto safe",
+        "risk doesn't matter", "risk doesnt matter", "risk is not important", "ignore risk",
+        "best asset class", "best asset", "which asset is best"
+    };
+    for (const char* key : keys) if (teamContains(text, key)) return true;
+    return false;
+}
+
+struct AgentReply {
+    bool handled = false;
+    std::string text;
+};
+
+class Agent {
+public:
+    virtual ~Agent() = default;
+    virtual std::string name() const = 0;
+    virtual std::string role() const = 0;
+    // Narrow routing: true only when this agent owns the input.
+    virtual AgentReply tryHandle(const std::string& text, const std::string& original,
+                                 OmniManSystem& omni) = 0;
+    // Full answer for "ask <agent> ...": own handling first,
+    // then the exact no-guess fallback.
+    virtual std::string respond(const std::string& text, const std::string& original,
+                                OmniManSystem& omni) {
+        AgentReply r = tryHandle(text, original, omni);
+        if (r.handled) return r.text;
+        return "I do not know that yet. I will not guess.";
+    }
+};
+
+// Vault, the lead agent: the existing VaultCharacter, unchanged.
+class VaultAgent : public Agent {
+    VaultCharacter* vault_;
+public:
+    explicit VaultAgent(VaultCharacter* vault) : vault_(vault) {}
+    std::string name() const override { return "Vault"; }
+    std::string role() const override { return "Lead — guards the vault and runs the team"; }
+    AgentReply tryHandle(const std::string& /*text*/, const std::string& original,
+                         OmniManSystem& omni) override {
+        return {true, vault_->answer(original, omni)};
+    }
+};
+
+// Trader: trade validation and risk reports, through the real RiskEngine.
+class TraderAgent : public Agent {
+public:
+    std::string name() const override { return "Trader"; }
+    std::string role() const override { return "Markets — trade validation and risk reports"; }
+    AgentReply tryHandle(const std::string& text, const std::string& /*original*/,
+                         OmniManSystem& omni) override {
+        if (text.rfind("validate ", 0) == 0) {
+            double portfolio = 0, amount = 0;
+            std::string assetClass;
+            if (!parseValidate(text, portfolio, amount, assetClass)) return {true, validateUsage()};
+            return {true, doValidate(omni, portfolio, amount, assetClass)};
+        }
+        if (teamContains(text, "risk report") || teamContains(text, "risk analysis")) {
+            runRiskReport(omni);
+            return {true, "That is the real statistical report on the 30-day sample series — mean, variance, Sharpe, VaR, beta, and max drawdown."};
+        }
+        return {};
+    }
+    std::string respond(const std::string& text, const std::string& original,
+                        OmniManSystem& omni) override {
+        AgentReply r = tryHandle(text, original, omni);
+        if (r.handled) return r.text;
+        if (teamContains(text, "who are you")) {
+            return "I am Trader, the markets agent of the AI MAN team. I validate trades against the RiskEngine's exposure limits and run the statistical risk report — real checks, never a guess about a price.";
+        }
+        if (teamContains(text, "market") || teamContains(text, "price") || teamContains(text, "stock")) {
+            return "I hold no live price feed in this build — there are no market prices here to report, only the 30-day sample series the risk report runs on. Say \"risk report\" and I will run it for real.";
+        }
+        if (teamContains(text, "risk limit") || teamContains(text, "exposure limit") || teamContains(text, "leverage cap")) {
+            return "The RiskEngine limits: Equity 25%, Crypto 15%, Commodity 20%, FX 10% single-position exposure, a 2x maximum leverage cap, and a 5% daily VaR limit.";
+        }
+        return "I do not know that yet. I will not guess.";
+    }
+};
+
+// Keeper: SHA-256 hashing and the audit ledger, through the real CryptoVault and AuditLedger.
+class KeeperAgent : public Agent {
+public:
+    std::string name() const override { return "Keeper"; }
+    std::string role() const override { return "Crypto — SHA-256 hashing and the audit ledger"; }
+    AgentReply tryHandle(const std::string& text, const std::string& original,
+                         OmniManSystem& omni) override {
+        if (text.rfind("hash ", 0) == 0) {
+            std::string plain = teamTrim(original.substr(std::string("hash ").size()));
+            if (plain.empty()) return {true, "Say \"hash <text>\" and I will hash it with SHA-256."};
+            return {true, doHash(plain)};
+        }
+        if (text == "verify" || teamContains(text, "verify the chain") ||
+            teamContains(text, "check the ledger") || teamContains(text, "verify integrity")) {
+            return {true, doVerify(omni)};
+        }
+        if (text == "ledger" || teamContains(text, "show the ledger") || teamContains(text, "display the ledger")) {
+            return {true, doLedger(omni)};
+        }
+        if (teamContains(text, "ledger size") || teamContains(text, "how many entries") || teamContains(text, "ledger entries")) {
+            return {true, doLedgerSize(omni)};
+        }
+        return {};
+    }
+    std::string respond(const std::string& text, const std::string& original,
+                        OmniManSystem& omni) override {
+        AgentReply r = tryHandle(text, original, omni);
+        if (r.handled) return r.text;
+        if (teamContains(text, "who are you")) {
+            return "I am Keeper, the crypto agent of the AI MAN team. I hash with SHA-256, guard the hash-chained audit ledger, and verify it block by block. There is no wallet here — I keep hashes and records, not money.";
+        }
+        if (teamContains(text, "crypto") || teamContains(text, "sha") || teamContains(text, "aes") || teamContains(text, "encrypt")) {
+            return "The CryptoVault hashes with SHA-256 and encrypts with AES-256-GCM using a random 32-byte master key. Say \"hash <text>\" and I will hash it for real with SHA-256.";
+        }
+        return "I do not know that yet. I will not guess.";
+    }
+};
+
+// Scout: general questions from bundled knowledge. Same facts as
+// Vault's knowledge base, in Scout's own voice.
+class ScoutAgent : public Agent {
+    struct Entry {
+        std::vector<std::string> keys;
+        std::string answer;
+    };
+    static const std::vector<Entry>& knowledge() {
+        static const std::vector<Entry> entries = {
+            {{"what is ai man", "what is omni man", "what does this do", "what is this"},
+             "AI MAN is OMNI MAN v5.2: a hardened risk and cryptographic integrity system. The CryptoVault hashes with SHA-256 and encrypts with AES-256-GCM. The RiskEngine validates trades against per-asset-class exposure limits and a 2x leverage cap, and produces a statistical risk report. The AuditLedger is a blockchain-style, hash-chained, thread-safe ledger. Eight security guards watch over all of it."},
+            {{"guards", "security guard"},
+             "Eight guards are active: 1 — math operations, 2 — square root with a zero-check for variance, 3 — division-by-zero protection in risk validation, 4 — SHA-256 hashing, 5 — AES-256-GCM vault encryption, 6 — mutex protection for the ledger, 7 — atomic flags for operational state, 8 — input sanitization."},
+            {{"risk", "exposure", "leverage", "var", "limit"},
+             "The RiskEngine limits: Equity 25%, Crypto 15%, Commodity 20%, FX 10% single-position exposure, a 2x maximum leverage cap, and a 5% daily VaR limit. Ask Trader to \"validate <portfolio> <amount> [class]\" for a real validation, or for a \"risk report\"."},
+            {{"ledger", "audit", "blockchain", "chain"},
+             "The AuditLedger is a blockchain-style ledger: every record is a block chained by SHA-256 hash to the one before it, starting from the OMNI_MAN_v5.2_GENESIS block. Ask Keeper to \"verify\" the chain, or say \"ledger\" to see it."},
+            {{"crypto", "hash", "encrypt", "sha", "aes"},
+             "The CryptoVault hashes with SHA-256 and encrypts with AES-256-GCM using a random 32-byte master key. Ask Keeper to \"hash <text>\" and it will hash it for real."},
+            {{"saul", "who built", "who made", "portfolio", "ecosystem"},
+             "Saul built AI MAN and the rest of his portfolio of standalone programs: FoxMail (email and calendar), CALL-VARS (the black fox assistant), MAN (asset management), AIDoors9 (particle-swarm doors), GeoFenceAI (geographical ads), 2ndOpinionAIDR (medical second opinions), and more — over 30 projects, each its own repo with its own workflow."},
+            {{"foxmail"},
+             "FoxMail is Saul's email and calendar system — Work, Personal, and Professional inboxes, multiple accounts, IMAP, drafts, folders, and signatures, with its own Foxmail assistant inside. It is the polished one: if an app of Saul's looks like a kid toy next to FoxMail, it is not finished."},
+            {{"weather", "news", "headlines", "market", "stock price", "what is happening"},
+             "I have no live market data, weather, or news feed in this build — I am a console program with no network — so I will not invent a price, a forecast, or headlines. What I can do is run this system's real risk checks on numbers you give me."},
+            {{"mic", "microphone", "camera", "speaker", "voice", "can you hear", "can you see"},
+             "Not in this build: I am a typed chat character in a console, with no microphone, camera, or speaker. I talk in text, I remember what you tell me, and I act on AI MAN's real features."},
+        };
+        return entries;
+    }
+    static const Entry* bestMatch(const std::string& text) {
+        const Entry* best = nullptr;
+        size_t bestScore = 0;
+        for (const auto& entry : knowledge()) {
+            for (const auto& key : entry.keys) {
+                if (teamContains(text, key) && key.size() > bestScore) {
+                    bestScore = key.size();
+                    best = &entry;
+                }
+            }
+        }
+        return best;
+    }
+public:
+    std::string name() const override { return "Scout"; }
+    std::string role() const override { return "Research — answers from bundled knowledge"; }
+    AgentReply tryHandle(const std::string& text, const std::string& /*original*/,
+                         OmniManSystem& /*omni*/) override {
+        if (isOpinionTopic(text)) return {};
+        if (const Entry* known = bestMatch(text)) return {true, known->answer};
+        return {};
+    }
+    std::string respond(const std::string& text, const std::string& original,
+                        OmniManSystem& omni) override {
+        AgentReply r = tryHandle(text, original, omni);
+        if (r.handled) return r.text;
+        if (teamContains(text, "who are you")) {
+            return "I am Scout, the research agent of the AI MAN team. I answer general questions from the team's bundled knowledge — what AI MAN is, the guards, the risk limits, the ledger, Saul's projects — and I say plainly when I do not know something.";
+        }
+        return "I do not know that yet. I will not guess.";
+    }
+};
+
+// Scribe: names and facts, through Vault's real persisted memory.
+class ScribeAgent : public Agent {
+    VaultCharacter* vault_;
+public:
+    explicit ScribeAgent(VaultCharacter* vault) : vault_(vault) {}
+    std::string name() const override { return "Scribe"; }
+    std::string role() const override { return "Memory — names and facts, kept across runs"; }
+    AgentReply tryHandle(const std::string& text, const std::string& original,
+                         OmniManSystem& omni) override {
+        if (text.rfind("my name is ", 0) == 0 || text.rfind("remember ", 0) == 0 ||
+            text.rfind("forget ", 0) == 0 || text == "forget all" || text == "forget everything" ||
+            teamContains(text, "what is my name") || teamContains(text, "who am i") ||
+            teamContains(text, "what do you remember") || text == "recall") {
+            return {true, vault_->answer(original, omni)};
+        }
+        return {};
+    }
+    std::string respond(const std::string& text, const std::string& original,
+                        OmniManSystem& omni) override {
+        AgentReply r = tryHandle(text, original, omni);
+        if (r.handled) return r.text;
+        if (teamContains(text, "who are you")) {
+            return "I am Scribe, the memory keeper of the team. I keep names and facts in aiman_character_memory.txt so Vault and the team remember them across runs. Say \"remember ...\" to teach me something, or \"what do you remember\" to hear it back.";
+        }
+        return "I do not know that yet. I will not guess.";
+    }
+};
+
+// The coordinator: routes chat to the team and records handoffs.
+class TeamCoordinator {
+    VaultCharacter& vault_;
+    VaultAgent vaultAgent_;
+    TraderAgent trader_;
+    KeeperAgent keeper_;
+    ScoutAgent scout_;
+    ScribeAgent scribe_;
+    std::vector<std::string> handoffs_;
+    std::vector<Agent*> allAgents_;
+
+    Agent* findAgent(const std::string& name) {
+        std::string wanted = teamLower(teamTrim(name));
+        if (wanted.empty()) return nullptr;
+        for (Agent* agent : allAgents_) {
+            std::string agentName = teamLower(agent->name());
+            if (agentName == wanted) return agent;
+            if (wanted.size() >= 2 && agentName.rfind(wanted, 0) == 0) return agent;
+        }
+        return nullptr;
+    }
+
+    // Which single agent owns a task, for "delegate".
+    Agent* pickAgent(const std::string& task) {
+        if (teamContains(task, "validate") || teamContains(task, "risk") || teamContains(task, "trade")) return &trader_;
+        if (teamContains(task, "hash") || teamContains(task, "ledger") || teamContains(task, "verify") ||
+            teamContains(task, "crypto") || teamContains(task, "sha") || teamContains(task, "aes") ||
+            teamContains(task, "chain") || teamContains(task, "audit")) return &keeper_;
+        if (teamContains(task, "remember") || teamContains(task, "recall") || teamContains(task, "forget") ||
+            teamContains(task, "my name")) return &scribe_;
+        if (teamContains(task, "who") || teamContains(task, "what") || teamContains(task, "when") ||
+            teamContains(task, "why") || teamContains(task, "how") || teamContains(task, "?")) return &scout_;
+        return &vaultAgent_;
+    }
+
+    // Which agents contribute to a "team" task, in team order.
+    std::vector<Agent*> pickCrew(const std::string& task) {
+        std::vector<Agent*> crew;
+        if (teamContains(task, "validate") || teamContains(task, "risk") || teamContains(task, "trade")) crew.push_back(&trader_);
+        if (teamContains(task, "hash") || teamContains(task, "ledger") || teamContains(task, "verify") ||
+            teamContains(task, "crypto") || teamContains(task, "sha") || teamContains(task, "aes") ||
+            teamContains(task, "chain") || teamContains(task, "audit")) crew.push_back(&keeper_);
+        if (teamContains(task, "remember") || teamContains(task, "recall") || teamContains(task, "forget") ||
+            teamContains(task, "my name")) crew.push_back(&scribe_);
+        if (teamContains(task, "who") || teamContains(task, "what") || teamContains(task, "when") ||
+            teamContains(task, "why") || teamContains(task, "how") || teamContains(task, "?")) crew.push_back(&scout_);
+        return crew;
+    }
+
+    std::string agentsList() const {
+        std::string out = "The AI MAN team — five agents, one vault:\n";
+        for (Agent* agent : allAgents_) out += "  " + agent->name() + " — " + agent->role() + "\n";
+        out += "Say \"ask <agent> ...\" to talk to one of them, \"delegate <task>\" to hand work to the right agent, or \"team <task>\" to put the crew on it.";
+        return out;
+    }
+
+    std::string handoffsList() const {
+        if (handoffs_.empty()) return "No handoffs yet — say \"delegate <task>\" or \"team <task>\" and I will log it here.";
+        std::string out = "Handoff log:\n";
+        for (const auto& handoff : handoffs_) out += "  " + handoff + "\n";
+        if (!out.empty() && out.back() == '\n') out.pop_back();
+        return out;
+    }
+
+public:
+    explicit TeamCoordinator(VaultCharacter& vault)
+        : vault_(vault), vaultAgent_(&vault), scribe_(&vault) {
+        allAgents_.push_back(&vaultAgent_);
+        allAgents_.push_back(&trader_);
+        allAgents_.push_back(&keeper_);
+        allAgents_.push_back(&scout_);
+        allAgents_.push_back(&scribe_);
+    }
+
+    // Returns {agent name, reply text}. A "team" task prints each
+    // contribution directly and returns Vault's summary.
+    std::pair<std::string, std::string> answer(const std::string& line, OmniManSystem& omni) {
+        std::string text = teamLower(teamTrim(line));
+        if (text.empty()) return {"Vault", "Say something and I will answer — try \"help\"."};
+
+        if (text == "agents") return {"Vault", agentsList()};
+        if (text == "handoffs") return {"Vault", handoffsList()};
+
+        if (text == "ask" || text.rfind("ask ", 0) == 0) {
+            std::string rest = text == "ask" ? "" : teamTrim(line.substr(4));
+            std::istringstream iss(rest);
+            std::string agentName;
+            iss >> agentName;
+            std::string message;
+            std::getline(iss, message);
+            message = teamTrim(message);
+            if (agentName.empty() || message.empty()) {
+                return {"Vault", "Ask one of the team like this: \"ask trader validate 100000 15000 EQUITY\". Say \"agents\" to meet them."};
+            }
+            Agent* agent = findAgent(agentName);
+            if (!agent) {
+                return {"Vault", "I do not know an agent called \"" + agentName + "\". Say \"agents\" to meet the team."};
+            }
+            return {agent->name(), agent->respond(teamLower(message), message, omni)};
+        }
+
+        if (text == "delegate" || text.rfind("delegate ", 0) == 0) {
+            std::string task = text == "delegate" ? "" : teamTrim(line.substr(std::string("delegate ").size()));
+            if (task.empty()) {
+                return {"Vault", "Tell me what to delegate, for example \"delegate validate 100000 15000 EQUITY\"."};
+            }
+            Agent* agent = pickAgent(teamLower(task));
+            handoffs_.push_back("Vault -> " + agent->name() + ": " + task);
+            std::cout << "[Vault -> " << agent->name() << "] Delegating: " << task << "\n";
+            return {agent->name(), agent->respond(teamLower(task), task, omni)};
+        }
+
+        if (text == "team" || text.rfind("team ", 0) == 0) {
+            std::string task = text == "team" ? "" : teamTrim(line.substr(std::string("team ").size()));
+            if (task.empty()) {
+                return {"Vault", "Tell the team what to do, for example \"team validate 100000 15000 EQUITY\"."};
+            }
+            std::vector<Agent*> crew = pickCrew(teamLower(task));
+            int contributed = 0;
+            for (Agent* agent : crew) {
+                AgentReply reply = agent->tryHandle(teamLower(task), task, omni);
+                if (!reply.handled) continue;
+                std::cout << "[" << agent->name() << "] " << reply.text << "\n";
+                handoffs_.push_back("Vault -> " + agent->name() + ": " + task);
+                ++contributed;
+            }
+            if (contributed == 0) return {"Vault", vault_.answer(task, omni)};
+            return {"Vault", "The team has weighed in — " + std::to_string(contributed) +
+                            " agent" + (contributed == 1 ? "" : "s") +
+                            " contributed. I have noted it in the handoff log."};
+        }
+
+        // Free chat: specialists by keyword, then Vault.
+        AgentReply reply = scribe_.tryHandle(text, line, omni);
+        if (reply.handled) return {"Scribe", reply.text};
+        reply = trader_.tryHandle(text, line, omni);
+        if (reply.handled) return {"Trader", reply.text};
+        reply = keeper_.tryHandle(text, line, omni);
+        if (reply.handled) return {"Keeper", reply.text};
+        reply = scout_.tryHandle(text, line, omni);
+        if (reply.handled) return {"Scout", reply.text};
+        return {"Vault", vault_.answer(line, omni)};
     }
 };
 
@@ -800,9 +1229,12 @@ int main(int argc, char* argv[]) {
         if (argc > 1 && (std::string(argv[1]) == "chat" || std::string(argv[1]) == "--chat")) {
             omni.initialize();
             VaultCharacter vault;
+            TeamCoordinator team(vault);
             std::cout << "\n[Vault] Hello. I guard the vault — the CryptoVault, the "
-                         "RiskEngine, and the audit ledger. Say \"help\" to see what "
-                         "I can do, or \"bye\" to shut down.\n";
+                         "RiskEngine, and the audit ledger — and I lead a team of "
+                         "four agents: Trader, Keeper, Scout, and Scribe. Say "
+                         "\"agents\" to meet them, \"help\" to see what I can do, "
+                         "or \"bye\" to shut down.\n";
             std::string line;
             while (std::cout << "you: " && std::getline(std::cin, line)) {
                 if (!line.empty() && line.back() == '\r') line.pop_back();
@@ -812,7 +1244,8 @@ int main(int argc, char* argv[]) {
                     std::cout << "[Vault] Closing the vault.\n";
                     break;
                 }
-                std::cout << "[Vault] " << vault.answer(line, omni) << "\n";
+                auto reply = team.answer(line, omni);
+                std::cout << "[" << reply.first << "] " << reply.second << "\n";
             }
             omni.shutdown();
             return 0;
