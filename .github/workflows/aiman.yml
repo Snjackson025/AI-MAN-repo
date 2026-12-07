@@ -50,3 +50,18 @@ jobs:
           findstr /C:"Chain Status:" output.txt || exit /b 1
           findstr /C:"System shutdown complete. Ledger entries: 12" output.txt || exit /b 1
           echo Smoke test passed
+
+      - name: Chat smoke test (multi-agent)
+        shell: cmd
+        run: |
+          set exe=build\Debug\AIMAN.exe
+          (echo agents & echo ask trader validate 100000 15000 EQUITY & echo ask keeper hash hello & echo delegate validate 100000 30000 EQUITY & echo team validate 100000 15000 EQUITY & echo bye) | "%exe%" chat > chat.txt 2>&1
+          type chat.txt
+          findstr /C:"Trader" chat.txt || exit /b 1
+          findstr /C:"Keeper" chat.txt || exit /b 1
+          findstr /C:"Scout" chat.txt || exit /b 1
+          findstr /C:"Scribe" chat.txt || exit /b 1
+          findstr /C:"Delegating" chat.txt || exit /b 1
+          findstr /C:"The team has weighed in" chat.txt || exit /b 1
+          findstr /C:"System shutdown complete. Ledger entries: 9" chat.txt || exit /b 1
+          echo Chat smoke test passed
