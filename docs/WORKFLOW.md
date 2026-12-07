@@ -77,6 +77,38 @@ risk opinions, never financial advice: a validation is a risk
 check, not a recommendation. Say `bye` to close the vault; the
 shutdown record is written to the ledger.
 
+## Multi-agent team (v2.0)
+
+Vault leads a team of five agents, all in `AIMAN.cpp` behind the
+chat loop (`./aiman chat`):
+
+- **Vault** (lead) — the character from before, unchanged in
+  behavior: identity, memory, time, actions, opinions,
+  knowledge, and the exact no-guess fallback.
+- **Trader** — trade validation and risk reports, through the
+  real RiskEngine and the same 30-day sample series.
+- **Keeper** — SHA-256 hashing and the audit ledger, through the
+  real CryptoVault and AuditLedger. There is no wallet and no
+  balances — Keeper keeps hashes and records, not money.
+- **Scout** — general questions from bundled knowledge; says
+  plainly what it does not know.
+- **Scribe** — names and facts, through Vault's real persisted
+  memory file (`aiman_character_memory.txt`).
+
+Commands: `agents` lists the team; `ask <agent> <message>`
+talks to one agent; `delegate <task>` has Vault pick the right
+agent, print the handoff, and log it; `team <task>` has each
+relevant agent contribute in turn, then Vault summarizes;
+`handoffs` shows the log. Free chat is routed by keyword —
+trade/risk to Trader, hash/ledger/verify/crypto to Keeper,
+remember/recall to Scribe, general questions to Scout — and
+anything else to Vault, whose behavior is unchanged, including
+its opinions (a specialist never answers an opinion topic).
+The default (no-argument) run is unchanged: same four trade
+tests, same risk analysis, same 12 ledger entries. The
+workflow runs a chat smoke test for the team commands as well
+as the demo smoke test.
+
 ## Local check
 
 ```bash
@@ -92,7 +124,11 @@ passing and a real rejected trade validation, a real risk report,
 a real chain verification, counts the ledger (7 entries before
 shutdown, 8 after, genesis block included), hashes "hello" with
 real SHA-256, asks an opinion question and an unknowable question,
-then forgets the fact. 14 character checks in all.
+then forgets the fact. 14 character checks in all. A third
+scripted session exercises the team — the agents list, per-agent
+ask routing, delegate and team handoffs, Scribe memory, Scout's
+no-guess fallback, free-chat routing — 17 team checks in all.
+39 checks in total (8 demo + 14 Vault + 17 team).
 
 ## History
 
@@ -105,3 +141,14 @@ then forgets the fact. 14 character checks in all.
   `localtime` without it) and `#include <cstdint>` (the code
   uses `uint8_t` without including it). Output verified
   identical before and after the fixes.
+
+- 2026-12-07: Multi-agent v2.0 — Vault leads Trader, Keeper,
+  Scout, and Scribe, with `agents` / `ask` / `delegate` /
+  `team` / `handoffs` commands and keyword routing in free
+  chat. The default demo run is unchanged (same four trade
+  tests, same 12 ledger entries); all 39 local checks pass
+  (8 demo + 14 Vault + 17 team), and the workflow gained a chat
+  smoke test for the team. README rewritten to the multi-agent
+  vision, correcting the earlier description: no symbol prices,
+  no crypto wallet, OpenSSL SHA-256, and memory that persists
+  to file.
