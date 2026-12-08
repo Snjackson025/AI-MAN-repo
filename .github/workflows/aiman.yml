@@ -17,16 +17,14 @@ jobs:
   build-and-test:
     name: Build and test
     runs-on: windows-latest
+    timeout-minutes: 20
 
     steps:
       - name: Check out
         uses: actions/checkout@v4
 
-      - name: Install OpenSSL with vcpkg
-        run: vcpkg install openssl:x64-windows
-
       - name: Configure CMake build
-        run: cmake -B build -S . -DCMAKE_TOOLCHAIN_FILE=%VCPKG_INSTALLATION_ROOT%/scripts/buildsystems/vcpkg.cmake -DCMAKE_BUILD_TYPE=Debug
+        run: cmake -B build -S . -A x64 -DOPENSSL_ROOT_DIR="C:/Program Files/OpenSSL" -DCMAKE_BUILD_TYPE=Debug
         shell: cmd
 
       - name: Build project
